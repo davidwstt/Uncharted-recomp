@@ -6,4 +6,3 @@ eboot.bin
 boot-linked.bin
 *.dll
 node_modules/
-release/

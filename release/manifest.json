@@ -1,0 +1,51 @@
+{
+ "version": "0.2.1-alpha",
+ "files": [
+  {
+   "path": "uncharted.nro",
+   "size": 52712431,
+   "sha256": "7b682dc17b230a568ec6a475270b058a09697c291a1ba6d435dd61decfae2e40",
+   "iv": "905709998e6617651a0bfaf7",
+   "parts": [
+    "f0.0.bin",
+    "f0.1.bin"
+   ]
+  },
+  {
+   "path": "dksh_pack.bin",
+   "size": 2327040,
+   "sha256": "93c668835ebe71d0b24697c4aeb8c488969b29e7ffc8ce148daf8b76b08d8737",
+   "iv": "8dae5ce891d08d44ced3982f",
+   "parts": [
+    "f1.0.bin"
+   ]
+  },
+  {
+   "path": "dksh_pack.idx",
+   "size": 11688,
+   "sha256": "b34207ae9e458dbb09ea75f92d76111cf3c5b87c6c26d45049a5af9dd41e8f71",
+   "iv": "5e351702c449d43ae91b616f",
+   "parts": [
+    "f2.0.bin"
+   ]
+  },
+  {
+   "path": "tcache_r2.bin",
+   "size": 13252408,
+   "sha256": "ba13a4a8a98c63c4acc624ae0367d19c344fcebe6d13753ff01144ec93500de5",
+   "iv": "406ef0b020b61df9f9f4d70f",
+   "parts": [
+    "f3.0.bin"
+   ]
+  },
+  {
+   "path": "receitas_proprias.tsv",
+   "size": 341615,
+   "sha256": "1bce58e52fe4486d7a1b10fdc2f0b1a0ec69f83f35e5fcc11fc3a0739de2652f",
+   "iv": "3474005844054a3ca58a1ad2",
+   "parts": [
+    "f4.0.bin"
+   ]
+  }
+ ]
+}
