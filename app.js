@@ -1,0 +1,240 @@
+import { T } from './i18n.js';
+import { UPDATES } from './updates.js';
+import { list, rootOf, merge, without, missing, sizeAt, textAt, write } from './lib/files.js';
+import { INI, iniWith } from './lib/ini.js';
+import { INPUTS } from './lib/image.js';
+import { openPkg } from './lib/pkg.js';
+import { prepareLsfg } from './lib/lsfg.js';
+import { sealKey, openFile } from './lib/seal.js';
+
+const $ = (id) => document.getElementById(id);
+const cfg = await (await fetch('./game.json')).json();
+const s = { base: null, files: null, bytes: 0, nro: null, sd: null, busy: null, lsfg: null, making: false };
+const known = (l) => ['pt', 'es', 'en'].find((k) => (l || '').startsWith(k));
+let lang = known(localStorage.getItem('lang')) || known(navigator.language) || 'en';
+let gameLang = null; // tlou_nx.ini language: 0 the console's, 1 Portuguese, 2 English, 3 Spanish; null: not chosen, a card that has one keeps it
+const shown = {};
+
+const t = (k, ...a) => T[lang][k].replace(/\{(\d)\}/g, (_, i) => a[i]);
+const gb = (n) => (n < 1e9 ? (n / 1e6).toFixed(0) + ' MB' : (n / 1e9).toLocaleString(lang, { maximumFractionDigits: 1 }) + ' GB');
+function state(id, kind, key, ...a) {
+  shown[id] = [kind, key, a];
+  paint(id);
+  if (key !== 'copying' && key !== 'reading') log($(id).textContent);
+}
+function log(line) { $('log').textContent += `${new Date().toISOString().slice(11, 19)} ${line}\n`; $('log').scrollTop = 1e6; }
+function paint(id) {
+  const [kind, key, a] = shown[id];
+  $(id).hidden = false;
+  $(id).className = 'detected ' + ({ ok: 'good', bad: 'bad' }[kind] || '');
+  $(id).textContent = t(key, ...a.map((x) => (typeof x === 'function' ? x() : x)));
+}
+function language() {
+  document.documentElement.lang = lang === 'pt' ? 'pt-BR' : lang;
+  for (const e of document.querySelectorAll('[data-i18n]')) e.innerHTML = t(e.dataset.i18n);
+  $('upd-list').innerHTML = UPDATES.map((u) => `<h3>v${u.v} <small>${u.d}</small></h3><ul>${(u[lang] || u.en).map((x) => `<li>${x}</li>`).join('')}</ul>`).join('');
+  for (const b of document.querySelectorAll('[data-lang]')) { b.classList.toggle('on', b.dataset.lang === lang); b.setAttribute('aria-pressed', b.dataset.lang === lang); }
+  Object.keys(shown).forEach(paint);
+}
+const ready = () => { $('go').disabled = !(s.files && s.nro && s.sd) || !!s.busy || s.making; };
+
+async function check() {
+  s.files = null;
+  const all = merge(s.base), files = without(all, cfg.skip);
+  if (!files.size) return state('gameState', 'bad', 'noGame');
+  const lacks = missing(files, cfg.needs);
+  if (lacks.length) return state('gameState', 'bad', 'lacks', lacks.join(', '));
+  const eboot = await files.get('eboot.bin').getFile();
+  // a folder whose programs were already turned from SELF into ELF by some tool: the scripts need the ones of the package
+  if (eboot.slice && new Uint8Array(await eboot.slice(0, 4).arrayBuffer()).join() === '127,69,76,70') return state('gameState', 'bad', 'opened');
+  if (eboot.size !== cfg.eboot_size) return state('gameState', 'bad', 'wrong');
+  s.bytes = 0;
+  for (const h of files.values()) s.bytes += (await h.getFile()).size;
+  s.files = files;
+  if (all.size > files.size) log(`skip: ${all.size - files.size}`);
+  state('gameState', 'ok', 'found', files.size, () => gb(s.bytes));
+}
+
+async function pick(id, mode, then) {
+  let dir;
+  try { dir = await showDirectoryPicker({ id, mode }); } catch (e) { if (e.name === 'AbortError') return; throw e; }
+  await then(dir);
+  ready();
+}
+const pickGame = () => pick('base', 'read', async (dir) => {
+  state('gameState', '', 'reading');
+  s.base = await list(dir);
+  if (rootOf(s.base) === null) { s.base = null; s.files = null; return state('gameState', 'bad', 'noGame'); }
+  await check();
+});
+
+// the collection is one .pkg (CATEGORY gd); it has no update for this port, so an update (gp) is refused
+async function takePkg(f) {
+  s.base = s.files = null;
+  state('gameState', '', 'reading');
+  let p;
+  try { p = await openPkg(f); } catch (e) {
+    const key = { notpkg: 'pkgNot', locked: 'pkgLocked', short: 'pkgShort' }[e.message];
+    return key ? state('gameState', 'bad', key, f.name) : state('gameState', 'bad', 'pkgErr', f.name, e.message);
+  }
+  log(`${f.name}: ${p.info.TITLE_ID} ${p.info.APP_VER} ${p.info.CATEGORY} ${p.files.size}`);
+  if (p.info.TITLE_ID !== cfg.title_id) return state('gameState', 'bad', 'pkgOther', f.name, p.info.TITLE_ID || '?');
+  if (p.info.CATEGORY === 'gp') return state('gameState', 'bad', 'pkgUpdate', f.name);
+  s.base = p.files;
+  await check();
+}
+
+// frame generation: the shader cache made here from the player's own Lossless.dll, which goes nowhere
+async function takeDll(file) {
+  s.lsfg = null;
+  s.making = true;
+  ready();
+  state('lsfgState', '', 'lsfgMaking');
+  try {
+    s.lsfg = (await prepareLsfg(file, () => {})).filter((f) => f.path.includes('/Performance/'));
+    state('lsfgState', 'ok', 'lsfgOk', s.lsfg.length);
+  } catch (e) {
+    state('lsfgState', 'bad', { notDll: 'lsfgNot', missing: 'lsfgMissing' }[e.message] || 'lsfgErr', e.message);
+  } finally {
+    s.making = false;
+    $('lsfg-remove').hidden = !s.lsfg;
+    ready();
+  }
+}
+
+// a release with the program in it (release/manifest.json, written by tools/release.mjs); without one there is nothing to prepare yet
+async function release() {
+  try {
+    const r = await fetch('./release/manifest.json', { cache: 'no-cache' });
+    if (!r.ok) return null;
+    return await r.json();
+  } catch { return null; }
+}
+async function download(m, img) {
+  const key = await sealKey(img), out = [];
+  for (const f of m.files) {
+    state('goState', '', 'getting', f.path);
+    const parts = [];
+    for (const p of f.parts) {
+      const r = await fetch('./release/' + p + '?v=' + encodeURIComponent(m.version));
+      if (!r.ok) throw new Error(p + ': ' + r.status);
+      parts.push(await r.blob());
+    }
+    out.push([f.path, await openFile(key, f, await new Blob(parts).arrayBuffer()), true]);
+  }
+  return out;
+}
+
+async function image() {
+  const files = {};
+  for (const n of INPUTS) files[n] = new Uint8Array(await (await s.files.get(n).getFile()).arrayBuffer());
+  const w = new Worker('./worker.js', { type: 'module' });
+  try {
+    return await new Promise((ok, no) => {
+      w.onmessage = ({ data }) => (data.error ? no(new Error(data.error)) : ok(data));
+      w.onerror = (e) => no(new Error(e.message || 'worker'));
+      w.postMessage({ files });
+    });
+  } finally { w.terminate(); }
+}
+
+// the player's settings stay as they are, but for the language when one is chosen here; the first time the generator goes in, it is turned on (4: the game free, the screen filled up to an even 30)
+async function settings() {
+  const path = cfg.sd_folder + '/tlou_nx.ini', had = await textAt(s.sd, path), old = had ?? INI;
+  const text = iniWith(old, !!s.lsfg, gameLang);
+  if (text !== had) await write(s.sd, path, new Blob([text]));
+}
+
+// what the player reads on the card: the forwarder (39-bit address space, 4 cores) and where the logs are
+const readme = () => [
+  "UNCHARTED: DRAKE'S FORTUNE NO SWITCH (" + (s.nro?.version || '') + ')', '',
+  '1. No Sphaira, crie um forwarder de switch/uncharted/uncharted.nro com endereco de 39 bits e 4 nucleos.',
+  '   Abra sempre por ele (nunca pelo Album). Na primeira vez ele monta os shaders: abra de novo.',
+  '2. No jogo, + e - juntos abrem as opcoes.',
+  '3. Registros: switch/uncharted/logs (uma pasta run_000, run_001... por partida).', '',
+  "1. In Sphaira, make a forwarder of switch/uncharted/uncharted.nro: 39-bit address space, 4 cores. Always start from it.",
+  '2. In the game, + and - together open the options. Logs: switch/uncharted/logs.', '',
+  'Esta pasta e feita da sua copia do jogo: nao distribua. / This folder is made from your copy of the game: do not share it.', '',
+].join('\r\n');
+
+async function run() {
+  const stop = (s.busy = new AbortController());
+  let lock = null, now = '';
+  ready();
+  $('stop').hidden = false;
+  $('bar').hidden = false;
+  $('bar').removeAttribute('value');
+  try {
+    lock = await navigator.wakeLock?.request('screen').catch(() => null);
+    state('goState', '', 'image');
+    let img;
+    try { img = await image(); } catch (e) { return state('goState', 'bad', 'imageErr', e.message); }
+    if (img.sha !== cfg.image_sha256) return state('goState', 'bad', 'imageBad');
+    let port;
+    try { port = await download(s.nro, img.image); } catch (e) { return state('goState', 'bad', 'getErr', e.message || e.name); }
+    const jobs = [...port, ['boot-linked.bin', new Blob([img.image]), true]];
+    // 0.2.0-alpha: the two switches of the console test (storage loads through the L1, depth targets let go) and the read-me at the card's root
+    jobs.push(['dk_ldg', new Blob(['1']), true], ['dk_solta_prof', new Blob(['1']), true], ['/LEIA-ME.txt', new Blob([readme()]), true]);
+    for (const [p, h] of s.files) jobs.push(['game/' + p, await h.getFile(), false]);
+    for (const f of s.lsfg || []) jobs.push(['/config/lsfg/Cache/Deko3D/' + f.path.slice('lsfg/Cache/'.length), new Blob([f.data]), true]);
+    const total = jobs.reduce((n, j) => n + j[1].size, 0), t0 = performance.now();
+    let done = 0, copied = 0, last = 0;
+    const show = (n) => {
+      done += n;
+      const at = performance.now();
+      if (at - last < 500) return;
+      last = at;
+      $('bar').value = done / total;
+      const min = copied > 2e8 ? Math.max(1, Math.round(((total - done) * (at - t0)) / copied / 60000)) : 0;
+      state('goState', '', 'copying', () => gb(done), () => gb(total), () => (min ? t('left', min) : ''));
+    };
+    for (const [path, blob, always] of jobs) {
+      if (stop.signal.aborted) throw new DOMException('', 'AbortError');
+      now = path;
+      const to = path[0] === '/' ? path.slice(1) : cfg.sd_folder + '/' + path;
+      if (!always && (await sizeAt(s.sd, to)) === blob.size) { show(blob.size); continue; }
+      await write(s.sd, to, blob, (n) => { copied += n; show(n); }, stop.signal);
+    }
+    now = 'tlou_nx.ini';
+    await settings();
+    $('bar').value = 1;
+    state('goState', 'ok', 'done');
+  } catch (e) {
+    if (e.name === 'AbortError') state('goState', '', 'stopped');
+    else if (e.name === 'QuotaExceededError') state('goState', 'bad', 'full');
+    else state('goState', 'bad', 'fail', now, e.message || e.name);
+  } finally {
+    lock?.release();
+    s.busy = null;
+    $('stop').hidden = true;
+    ready();
+  }
+}
+
+const paintGame = () => { for (const b of document.querySelectorAll('[data-game]')) { const on = +b.dataset.game === (gameLang ?? 0); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } };
+for (const b of document.querySelectorAll('[data-game]')) b.onclick = () => { if (s.busy) return; gameLang = +b.dataset.game; paintGame(); };
+paintGame();
+for (const b of document.querySelectorAll('[data-lang]')) b.onclick = () => { lang = b.dataset.lang; localStorage.setItem('lang', lang); language(); };
+$('copy-log').onclick = async () => {
+  await navigator.clipboard.writeText('```\n' + navigator.userAgent + '\n' + $('log').textContent + '```');
+  $('copy-log').textContent = t('copied');
+  setTimeout(() => { $('copy-log').textContent = t('help_copy'); }, 2000);
+};
+$('pkg').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (f && !s.busy) { await takePkg(f); ready(); } };
+$('dll').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f && !s.busy && !s.making) takeDll(f); };
+$('lsfg-remove').onclick = () => { if (s.busy) return; s.lsfg = null; $('lsfg-remove').hidden = true; state('lsfgState', '', 'lsfgNo'); };
+$('game').onclick = pickGame;
+$('sd').onclick = () => pick('sd', 'readwrite', async (dir) => { s.sd = dir; state('sdState', 'ok', 'sdOk', dir.name); });
+$('go').onclick = run;
+$('stop').onclick = () => s.busy?.abort();
+addEventListener('beforeunload', (e) => { if (s.busy) e.preventDefault(); });
+
+language();
+if (!window.showDirectoryPicker) {
+  $('browser').hidden = false;
+  for (const id of ['game', 'sd']) $(id).disabled = true;
+}
+const m = await release();
+$('already').hidden = !!m;
+if (m) { s.nro = m; $('version').removeAttribute('data-i18n'); $('version').textContent = 'v' + m.version; }
+ready();

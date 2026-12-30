@@ -1,0 +1,10 @@
+{
+  "title_id": "CUSA02344",
+  "version": "01.00",
+  "eboot_size": 10368210,
+  "image_sha256": "84787e16ec405aed8ad1a75d6cc6b146b48db4c1003c1b94b23af8c3a879d544",
+  "sd_folder": "switch/uncharted",
+  "nro": "uncharted.nro",
+  "needs": ["eboot.bin", "sce_discmap.plt", "sce_module/libc.prx", "sce_module/libSceFios2.prx", "sce_sys/param.sfo", "u1data/build/main/core.psarc", "shareddata/movies/ps4/sce-ndi-logos.bsf"],
+  "skip": ["u2data/", "u3data/", "big2-ps4_Shipping.elf", "big3-ps4_Shipping.elf", "u1data/build/main/sound1/speech/russian_ps4.psarc", "u1data/build/main/sound1/speech/polish_ps4.psarc", "u1data/build/main/sound1/speech/turkish_ps4.psarc"]
+}
