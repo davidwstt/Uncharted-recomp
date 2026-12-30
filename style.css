@@ -108,3 +108,7 @@ button:focus-visible, a:focus-visible, input:focus-visible + .button { outline: 
 /* the game's language: the same switch as the page's, free to wrap */
 .lang.choice { display: flex; flex-wrap: wrap; width: fit-content; max-width: 100%; margin: 4px 0 10px; border-radius: 22px; }
 .lang.choice button { padding: 9px 18px; font-size: .95rem; }
+
+/* the visit counter (as mgsv-nx) */
+.hits { position: fixed; right: 14px; bottom: 14px; z-index: 5; display: block; line-height: 0; border-radius: 6px; opacity: .8; }
+.hits:hover { opacity: 1; }
