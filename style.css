@@ -46,19 +46,19 @@ section { position: relative; background: var(--panel); border: 1px solid var(--
   box-shadow: 0 12px 34px rgba(0, 0, 0, .35); backdrop-filter: blur(6px); }
 section::before { content: ""; position: absolute; left: 0; top: 18px; bottom: 18px; width: 3px; border-radius: 3px;
   background: linear-gradient(var(--red), transparent); }
-#already { border: 1px solid rgba(242, 178, 58, .55) !important;
+#already, .gold { border: 1px solid rgba(242, 178, 58, .55) !important;
   background: linear-gradient(135deg, rgba(242, 178, 58, .12), rgba(20, 23, 19, .85) 55%); }
-#already::before { background: linear-gradient(var(--accent), transparent); }
+#already::before, .gold::before { background: linear-gradient(var(--accent), transparent); }
 h2 { display: flex; align-items: center; gap: 12px; font-size: 1.2rem; font-weight: 800; margin: 0 0 12px; }
 h2 .n { display: inline-grid; place-items: center; min-width: 32px; height: 32px; padding: 0 8px; border-radius: 10px;
   background: var(--red); color: #fff; font-size: .95rem; font-weight: 900; box-shadow: 0 6px 16px rgba(31, 111, 139, .4); }
 h2 .n:empty { display: none; }
 
 /* the buttons */
-button, label.button { display: inline-flex; align-items: center; gap: 8px; background: rgba(255, 255, 255, .06); color: #fff;
+button, .button { text-decoration: none; display: inline-flex; align-items: center; gap: 8px; background: rgba(255, 255, 255, .06); color: #fff;
   border: 1px solid rgba(255, 255, 255, .16); border-radius: 12px; padding: .65em 1.15em; font: inherit; font-weight: 700;
   cursor: pointer; margin: 0 8px 8px 0; transition: transform .12s, background .2s, border-color .2s, box-shadow .2s; }
-button:hover:not(:disabled), label.button:hover { background: rgba(255, 255, 255, .11); border-color: rgba(255, 255, 255, .3);
+button:hover:not(:disabled), .button:hover { background: rgba(255, 255, 255, .11); border-color: rgba(255, 255, 255, .3);
   transform: translateY(-1px); }
 #update-only { background: linear-gradient(180deg, #f6c35a, #e09a1c); color: #1a1205; border-color: #f6c35a;
   box-shadow: 0 8px 22px rgba(242, 178, 58, .3); }
@@ -99,7 +99,7 @@ footer p { margin: 6px 0; }
 .hits:hover { opacity: 1; }
 @media (max-width: 560px) {
   section { padding: 18px 16px; border-radius: 14px; }
-  button:not(.lang button), label.button { width: 100%; justify-content: center; margin-right: 0; }
+  button:not(.lang button), .button { width: 100%; justify-content: center; margin-right: 0; }
   .lang button { white-space: nowrap; }
 }
   .state:empty { display: none; }

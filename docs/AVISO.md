@@ -12,4 +12,4 @@ navegador, e nada do seu jogo é enviado para lugar nenhum.
 Se qualquer detentor de direitos pedir, **este projeto será removido imediatamente.**
 
 ## Estado
-O port está em desenvolvimento e **o programa ainda não foi lançado**. Está em testes e ainda não rodou no Switch.
+Primeira versão jogável (0.2.0-alpha), em testes. Medido no Switch: 22-30 fps (30 com o gerador de quadros).

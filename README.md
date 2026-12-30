@@ -19,7 +19,7 @@
 
 ## 🚧 Status
 
-**First playable version (0.2.0-alpha).** Runs at 20-30 fps on a Switch (30 with the frame generator), with sound. Known: Nathan flickers, plants have a dark outline, the shadow under the hero sometimes fails. News on **[YouTube](https://www.youtube.com/@Davidwstt)**.
+**First playable version (0.2.0-alpha).** Measured on a Switch: 22-30 fps (30 with the frame generator), with sound. Known: Nathan flickers, plants have a dark outline, the shadow under the hero sometimes fails. News on **[YouTube](https://www.youtube.com/@Davidwstt)**.
 
 Only the first game of the collection, *Drake's Fortune*, is being ported.
 
@@ -30,7 +30,7 @@ Only the first game of the collection, *Drake's Fortune*, is being ported.
 1. Open the installer in Chrome or Edge on a PC.
 2. **Choose the collection** (`.pkg`). The page takes only *Drake's Fortune* from it. (Already extracted to a folder? Use *Advanced*.)
 3. **Choose the menu language.** It changes the port's own screens; the game's text and voices are in the game's Options.
-4. *(Optional, not tested in this game yet)* **Smoother picture:** pick `Lossless.dll` from your own copy of [Lossless Scaling](https://store.steampowered.com/app/993090/Lossless_Scaling/) (Steam, `lsfg-vk` beta). Without it, frame generation stays off.
+4. *(Optional)* **Smoother picture:** pick `Lossless.dll` from your own copy of [Lossless Scaling](https://store.steampowered.com/app/993090/Lossless_Scaling/) (Steam, `lsfg-vk` beta). Without it, frame generation stays off.
 5. **Choose the SD card** and click **Prepare the card**. If it stops halfway, start again: what is already copied is kept.
 6. In Sphaira, install a forwarder of `switch/uncharted/uncharted.nro`: **39‑bit** address space, 4 cores. Always start the game from it.
 
@@ -67,7 +67,7 @@ Licensed under **GPL‑3.0** — see [LICENSE](LICENSE).
 
 ### 🚧 Situação
 
-**Primeira versão jogável (0.2.0-alpha).** Roda a 20-30 fps no Switch (30 com o gerador de quadros), com som. Já se sabe: o Nathan pisca, as plantas têm um contorno escuro, a sombra embaixo do personagem às vezes falha. As novidades saem no **[YouTube](https://www.youtube.com/@Davidwstt)**. Só o primeiro jogo da coleção, *Drake's Fortune*, está sendo portado.
+**Primeira versão jogável (0.2.0-alpha).** Medido no Switch: 22-30 fps (30 com o gerador de quadros), com som. Já se sabe: o Nathan pisca, as plantas têm um contorno escuro, a sombra embaixo do personagem às vezes falha. As novidades saem no **[YouTube](https://www.youtube.com/@Davidwstt)**. Só o primeiro jogo da coleção, *Drake's Fortune*, está sendo portado.
 
 ### 🎮 Instalar
 
@@ -76,7 +76,7 @@ Licensed under **GPL‑3.0** — see [LICENSE](LICENSE).
 1. Abra o instalador no Chrome ou no Edge, num PC.
 2. **Escolha a coleção** (`.pkg`). A página usa só o *Drake's Fortune*. (Já extraiu para uma pasta? Use o *Avançado*.)
 3. **Escolha o idioma dos menus.** Muda as telas do port; o texto e as vozes do jogo ficam nas Opções do jogo.
-4. *(Opcional, ainda não testado neste jogo)* **Imagem mais lisa:** escolha o `Lossless.dll` da sua própria cópia do [Lossless Scaling](https://store.steampowered.com/app/993090/Lossless_Scaling/) (Steam, beta `lsfg-vk`). Sem ele, o gerador de quadros fica desligado.
+4. *(Opcional)* **Imagem mais lisa:** escolha o `Lossless.dll` da sua própria cópia do [Lossless Scaling](https://store.steampowered.com/app/993090/Lossless_Scaling/) (Steam, beta `lsfg-vk`). Sem ele, o gerador de quadros fica desligado.
 5. **Escolha o cartão SD** e clique em **Preparar o cartão**. Se parar no meio, comece de novo: o que já foi copiado é aproveitado.
 6. No Sphaira, instale um forwarder de `switch/uncharted/uncharted.nro`: endereço de **39‑bit** e 4 núcleos. Abra o jogo sempre por ele.
 
@@ -90,4 +90,4 @@ No jogo, **+ e − juntos** abrem o menu de opções. Veja também os [créditos
 
 </div>
 
-**Primera versión jugable (0.2.0-alpha).** Funciona a 20-30 fps en la Switch (30 con el generador de cuadros), con sonido. Se sabe: Nathan parpadea, las plantas tienen un contorno oscuro, la sombra bajo el personaje a veces falla. Necesitas tu propia copia legal de *Uncharted: The Nathan Drake Collection* (`CUSA02344`, versión 1.00) en un solo `.pkg`, y unos 15 GB libres en la tarjeta. Todo se prepara en tu navegador y no se envía nada. La página está en español y explica cada paso.
+**Primera versión jugable (0.2.0-alpha).** Medido en la Switch: 22-30 fps (30 con el generador de cuadros), con sonido. Se sabe: Nathan parpadea, las plantas tienen un contorno oscuro, la sombra bajo el personaje a veces falla. Necesitas tu propia copia legal de *Uncharted: The Nathan Drake Collection* (`CUSA02344`, versión 1.00) en un solo `.pkg`, y unos 15 GB libres en la tarjeta. Todo se prepara en tu navegador y no se envía nada. La página está en español y explica cada paso.

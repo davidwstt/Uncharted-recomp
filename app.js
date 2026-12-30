@@ -5,10 +5,12 @@ import { INI, iniWith } from './lib/ini.js';
 import { INPUTS } from './lib/image.js';
 import { openPkg } from './lib/pkg.js';
 import { prepareLsfg } from './lib/lsfg.js';
-import { sealKey, openFile } from './lib/seal.js';
+import { sealKey, openFile, sha256 } from './lib/seal.js';
 
 const $ = (id) => document.getElementById(id);
-const cfg = await (await fetch('./game.json')).json();
+let cfg;
+try { cfg = await (await fetch('./game.json', { cache: 'no-cache' })).json(); }
+catch (e) { document.querySelector('main').insertAdjacentHTML('afterbegin', '<section><h2>⚠️ game.json</h2><p>Reload the page. / Recarregue a página. / Recarga la página.</p></section>'); throw e; }
 const s = { base: null, files: null, bytes: 0, nro: null, sd: null, busy: null, lsfg: null, making: false };
 const known = (l) => ['pt', 'es', 'en'].find((k) => (l || '').startsWith(k));
 let lang = known(localStorage.getItem('lang')) || known(navigator.language) || 'en';
@@ -23,6 +25,9 @@ function state(id, kind, key, ...a) {
   if (key !== 'copying' && key !== 'reading') log($(id).textContent);
 }
 function log(line) { $('log').textContent += `${new Date().toISOString().slice(11, 19)} ${line}\n`; $('log').scrollTop = 1e6; }
+// errors no one would see otherwise (they used to end as "undefined error")
+addEventListener('error', (e) => log(`Error: ${e.message || e.error?.message || 'unknown'}` + (e.filename ? ` (${e.filename.split('/').pop()}:${e.lineno})` : '')));
+addEventListener('unhandledrejection', (e) => log(`Error: ${e.reason?.message || e.reason || 'unknown'}`));
 function paint(id) {
   const [kind, key, a] = shown[id];
   $(id).hidden = false;
@@ -45,6 +50,7 @@ async function check() {
   const lacks = missing(files, cfg.needs);
   if (lacks.length) return state('gameState', 'bad', 'lacks', lacks.join(', '));
   const eboot = await files.get('eboot.bin').getFile();
+  s.eboot = eboot.size + ' bytes';
   // a folder whose programs were already turned from SELF into ELF by some tool: the scripts need the ones of the package
   if (eboot.slice && new Uint8Array(await eboot.slice(0, 4).arrayBuffer()).join() === '127,69,76,70') return state('gameState', 'bad', 'opened');
   if (eboot.size !== cfg.eboot_size) return state('gameState', 'bad', 'wrong');
@@ -110,10 +116,10 @@ async function release() {
     return await r.json();
   } catch { return null; }
 }
-async function download(m, img) {
+async function download(m, img, where = 'goState') {
   const key = await sealKey(img), out = [];
   for (const f of m.files) {
-    state('goState', '', 'getting', f.path);
+    state(where, '', 'getting', f.path);
     const parts = [];
     for (const p of f.parts) {
       const r = await fetch('./release/' + p + '?v=' + encodeURIComponent(m.version));
@@ -157,6 +163,48 @@ const readme = () => [
   'Esta pasta e feita da sua copia do jogo: nao distribua. / This folder is made from your copy of the game: do not share it.', '',
 ].join('\r\n');
 
+// 0.2.0-alpha: the two switches of the console test (storage loads through the L1, depth targets let go) and the read-me at the card's root; the full install and the update write the same
+const extras = () => [['dk_ldg', new Blob(['1']), true], ['dk_solta_prof', new Blob(['1']), true], ['/LEIA-ME.txt', new Blob([readme()]), true]];
+
+// already installed: the program image is on the card (switch/uncharted/boot-linked.bin) and the release opens with it, so only the card is needed
+async function updateOnly() {
+  if (s.busy || !s.nro) return;
+  let dir;
+  try { dir = await showDirectoryPicker({ id: 'sd', mode: 'readwrite' }); } catch { return; }
+  const stop = (s.busy = new AbortController());
+  let lock = null, now = '';
+  ready();
+  $('upd-go').disabled = true;
+  try {
+    lock = await navigator.wakeLock?.request('screen').catch(() => null);
+    let h;
+    try {
+      let d = dir;
+      for (const p of cfg.sd_folder.split('/')) d = await d.getDirectoryHandle(p);
+      h = await d.getFileHandle('boot-linked.bin');
+    } catch { return state('updState', 'bad', 'updNoCard'); }
+    const image = new Uint8Array(await (await h.getFile()).arrayBuffer());
+    if ((await sha256(image)) !== cfg.image_sha256 || s.nro.needs_full) return state('updState', 'bad', 'updOther');
+    const jobs = [...(await download(s.nro, image, 'updState')), ...extras()];
+    for (const [path, blob] of jobs) {
+      now = path;
+      await write(dir, path[0] === '/' ? path.slice(1) : cfg.sd_folder + '/' + path, blob, undefined, stop.signal);
+    }
+    now = 'tlou_nx.ini';
+    const sd = s.sd; s.sd = dir;
+    try { await settings(); } finally { s.sd = sd; }
+    state('updState', 'ok', 'updDone', 'v' + s.nro.version);
+  } catch (e) {
+    if (e.name === 'QuotaExceededError') state('updState', 'bad', 'full');
+    else state('updState', 'bad', 'updFail', (now ? now + ': ' : '') + (e.message || e.name));
+  } finally {
+    lock?.release();
+    s.busy = null;
+    $('upd-go').disabled = false;
+    ready();
+  }
+}
+
 async function run() {
   const stop = (s.busy = new AbortController());
   let lock = null, now = '';
@@ -172,9 +220,7 @@ async function run() {
     if (img.sha !== cfg.image_sha256) return state('goState', 'bad', 'imageBad');
     let port;
     try { port = await download(s.nro, img.image); } catch (e) { return state('goState', 'bad', 'getErr', e.message || e.name); }
-    const jobs = [...port, ['boot-linked.bin', new Blob([img.image]), true]];
-    // 0.2.0-alpha: the two switches of the console test (storage loads through the L1, depth targets let go) and the read-me at the card's root
-    jobs.push(['dk_ldg', new Blob(['1']), true], ['dk_solta_prof', new Blob(['1']), true], ['/LEIA-ME.txt', new Blob([readme()]), true]);
+    const jobs = [...port, ['boot-linked.bin', new Blob([img.image]), true], ...extras()];
     for (const [p, h] of s.files) jobs.push(['game/' + p, await h.getFile(), false]);
     for (const f of s.lsfg || []) jobs.push(['/config/lsfg/Cache/Deko3D/' + f.path.slice('lsfg/Cache/'.length), new Blob([f.data]), true]);
     const total = jobs.reduce((n, j) => n + j[1].size, 0), t0 = performance.now();
@@ -216,7 +262,7 @@ for (const b of document.querySelectorAll('[data-game]')) b.onclick = () => { if
 paintGame();
 for (const b of document.querySelectorAll('[data-lang]')) b.onclick = () => { lang = b.dataset.lang; localStorage.setItem('lang', lang); language(); };
 $('copy-log').onclick = async () => {
-  await navigator.clipboard.writeText('```\n' + navigator.userAgent + '\n' + $('log').textContent + '```');
+  await navigator.clipboard.writeText('```\n' + ['page v' + (s.nro?.version || '-'), navigator.userAgent, 'eboot ' + (s.eboot || '-')].join('\n') + '\n' + $('log').textContent + '```');
   $('copy-log').textContent = t('copied');
   setTimeout(() => { $('copy-log').textContent = t('help_copy'); }, 2000);
 };
@@ -226,6 +272,7 @@ $('lsfg-remove').onclick = () => { if (s.busy) return; s.lsfg = null; $('lsfg-re
 $('game').onclick = pickGame;
 $('sd').onclick = () => pick('sd', 'readwrite', async (dir) => { s.sd = dir; state('sdState', 'ok', 'sdOk', dir.name); });
 $('go').onclick = run;
+$('upd-go').onclick = updateOnly;
 $('stop').onclick = () => s.busy?.abort();
 addEventListener('beforeunload', (e) => { if (s.busy) e.preventDefault(); });
 
@@ -236,5 +283,6 @@ if (!window.showDirectoryPicker) {
 }
 const m = await release();
 $('already').hidden = !!m;
+$('upd').hidden = !m || !window.showDirectoryPicker;
 if (m) { s.nro = m; $('version').removeAttribute('data-i18n'); $('version').textContent = 'v' + m.version; }
 ready();
