@@ -6,6 +6,8 @@ import { INPUTS } from './lib/image.js';
 import { openPkg } from './lib/pkg.js';
 import { prepareLsfg } from './lib/lsfg.js';
 import { sealKey, openFile, sha256 } from './lib/seal.js';
+import { smallerPak, fromBlob } from './lib/encolhe.js';
+import { ZipWriter } from './lib/zip.js';
 
 const $ = (id) => document.getElementById(id);
 let cfg;
@@ -41,7 +43,10 @@ function language() {
   for (const b of document.querySelectorAll('[data-lang]')) { b.classList.toggle('on', b.dataset.lang === lang); b.setAttribute('aria-pressed', b.dataset.lang === lang); }
   Object.keys(shown).forEach(paint);
 }
-const ready = () => { $('go').disabled = !(s.files && s.nro && s.sd) || !!s.busy || s.making; };
+const ready = () => {
+  $('go').disabled = !(s.files && s.nro && s.sd) || !!s.busy || s.making;
+  $('zip').disabled = !(s.files && s.nro) || !!s.busy || s.making;   // the zip needs no card
+};
 
 async function check() {
   s.files = null;
@@ -55,7 +60,18 @@ async function check() {
   if (eboot.slice && new Uint8Array(await eboot.slice(0, 4).arrayBuffer()).join() === '127,69,76,70') return state('gameState', 'bad', 'opened');
   if (eboot.size !== cfg.eboot_size) return state('gameState', 'bad', 'wrong');
   s.bytes = 0;
-  for (const h of files.values()) s.bytes += (await h.getFile()).size;
+  const sizes = new Map();
+  for (const [p, h] of files) { const n = (await h.getFile()).size; sizes.set(p, n); s.bytes += n; }
+  // the whole copy against the collection's list (names and sizes only, game_list.json): a cut or missing file is said by its name
+  try {
+    const want = await (await fetch('./game_list.json', { cache: 'no-cache' })).json();
+    const lacks = Object.keys(want).filter((p) => !sizes.has(p)), bad = Object.keys(want).filter((p) => sizes.has(p) && sizes.get(p) !== want[p]);
+    if (lacks.length || bad.length) {
+      const ex = [...lacks, ...bad].slice(0, 3).join(', ');
+      log(`copy: ${lacks.length} missing, ${bad.length} of another size: ${[...lacks, ...bad].slice(0, 20).join(', ')}`);
+      return state('gameState', 'bad', 'incomplete', lacks.length, bad.length, ex);
+    }
+  } catch (e) { log('game_list.json: ' + (e.message || e)); }
   s.files = files;
   if (all.size > files.size) log(`skip: ${all.size - files.size}`);
   state('gameState', 'ok', 'found', files.size, () => gb(s.bytes));
@@ -205,6 +221,113 @@ async function updateOnly() {
   }
 }
 
+// what goes to the card (or into the zip): [path, data, always]. The .pak files with smaller textures (lib/encolhe.js: the card that was
+// tested, the same bytes as tools/uncharted/encolhe_jogo.py's textures). null: it stopped, and said why.
+async function makeJobs() {
+  state('goState', '', 'image');
+  let img;
+  try { img = await image(); } catch (e) { state('goState', 'bad', 'imageErr', e.message); return null; }
+  if (img.sha !== cfg.image_sha256) { state('goState', 'bad', 'imageBad'); return null; }
+  let port;
+  try { port = await download(s.nro, img.image); } catch (e) { state('goState', 'bad', 'getErr', e.message || e.name); return null; }
+  const jobs = [...port, ['boot-linked.bin', new Blob([img.image]), true], ...extras()];
+  const paks = [...s.files.keys()].filter((p) => cfg.lado && p.endsWith('.pak'));
+  let k = 0, cut = 0, before = 0, after = 0;
+  for (const [p, h] of s.files) {
+    let f = await h.getFile();
+    if (cfg.lado && p.endsWith('.pak')) {
+      state('goState', '', 'shrink', ++k, paks.length);
+      const small = await smallerPak(f.read ? f : fromBlob(f), cfg.lado, (m) => log(`pak ${p}: ${m} (whole)`));
+      if (small) { cut++; before += f.size; after += small.size; f = small; }
+    }
+    jobs.push(['game/' + p, f, false]);
+  }
+  if (cut) log(`textures: ${cut} .pak smaller, ${gb(before)} -> ${gb(after)}`);
+  for (const f of s.lsfg || []) jobs.push(['/config/lsfg/Cache/Deko3D/' + f.path.slice('lsfg/Cache/'.length), new Blob([f.data]), true]);
+  return jobs;
+}
+
+// 4.2: the zip, for whoever cannot plug the card in or prefers to copy later. Chrome and Edge on a computer write it straight into
+// the file picked (asked first: it needs the click); the others get a normal download through sw.js (lib/zip.js and sw.js from the
+// MGSV's installer, GPL-3.0)
+async function pickZipFile(name) {
+  if (!window.showSaveFilePicker || window.matchMedia?.('(pointer: coarse)').matches) return null;
+  try {
+    const h = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: 'Zip', accept: { 'application/zip': ['.zip'] } }] });
+    return await h.createWritable();
+  } catch (e) { return e?.name === 'AbortError' ? 'cancelled' : null; }
+}
+async function downloadSink(name) {
+  if (!('serviceWorker' in navigator)) throw new Error(t('zipNoSw'));
+  await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
+  const reg = await navigator.serviceWorker.ready;
+  if (!navigator.serviceWorker.controller) {
+    const claimed = new Promise((r) => navigator.serviceWorker.addEventListener('controllerchange', r, { once: true }));
+    reg.active.postMessage({ type: 'claim' });
+    await claimed;
+  }
+  const ctl = navigator.serviceWorker.controller, ch = new MessageChannel(), ack = new MessageChannel(), id = crypto.randomUUID().replace(/-/g, '');
+  const registered = new Promise((r) => (ack.port1.onmessage = r));
+  ctl.postMessage({ type: 'download', id, filename: name, size: null }, [ch.port2, ack.port2]);
+  await registered;
+  const frame = document.createElement('iframe');
+  frame.hidden = true; frame.src = `./download/${id}/${name}`; document.body.appendChild(frame);
+  let credit = 0, cancelled = false; const waiting = [];
+  ch.port1.onmessage = ({ data }) => { if (data.type === 'pull') { credit++; waiting.shift()?.(); } else if (data.type === 'cancel') { cancelled = true; waiting.splice(0).forEach((w) => w()); } };
+  const ping = setInterval(() => ctl.postMessage({ type: 'ping' }), 10000);
+  return {
+    async write(b) {
+      while (!credit && !cancelled) await new Promise((r) => waiting.push(r));
+      if (cancelled) throw new DOMException('', 'AbortError');
+      credit--;
+      const c = b.slice();
+      ch.port1.postMessage({ type: 'chunk', buffer: c.buffer }, [c.buffer]);
+    },
+    async close() { clearInterval(ping); ch.port1.postMessage({ type: 'end' }); },
+    async abort() { clearInterval(ping); ch.port1.postMessage({ type: 'error', message: 'stopped' }); },
+  };
+}
+async function* chunks(blob) {
+  const r = blob.stream().getReader();
+  for (;;) { const { done, value } = await r.read(); if (done) return; yield value; }
+}
+async function runZip() {
+  const name = 'uncharted-switch.zip';
+  let file = await pickZipFile(name);           // (first: the picker needs the click)
+  if (file === 'cancelled') return;
+  const stop = (s.busy = new AbortController());
+  let lock = null, sink = null;
+  ready();
+  $('stop').hidden = false; $('bar').hidden = false; $('bar').removeAttribute('value');
+  try {
+    lock = await navigator.wakeLock?.request('screen').catch(() => null);
+    sink = file ? { write: (b) => file.write(b), close: () => file.close(), abort: () => file.abort?.() } : await downloadSink(name);
+    const jobs = await makeJobs();
+    if (!jobs) { await sink.abort(); return; }
+    jobs.push(['tlou_nx.ini', new Blob([iniWith(INI, !!s.lsfg, gameLang)]), true]);   // no old settings in a zip: the default, with the language chosen
+    const total = jobs.reduce((n, j) => n + j[1].size, 0);
+    let done = 0, last = 0;
+    const zip = new ZipWriter({ write: (b) => { if (stop.signal.aborted) throw new DOMException('', 'AbortError'); return sink.write(b); }, close: () => sink.close() });
+    for (const [path, blob] of jobs)
+      await zip.addFile(path[0] === '/' ? path.slice(1) : cfg.sd_folder + '/' + path, blob.size, chunks(blob), (c) => {
+        done += c.length; const at = performance.now();
+        if (at - last > 500) { last = at; $('bar').value = done / total; state('goState', '', 'copying', () => gb(done), () => gb(total), () => ''); }
+      });
+    await zip.finish();
+    $('bar').value = 1;
+    state('goState', 'ok', 'zipDone');
+  } catch (e) {
+    await sink?.abort?.().catch?.(() => {});
+    if (e.name === 'AbortError') state('goState', '', 'stopped');
+    else state('goState', 'bad', 'zipErr', e.message || e.name);
+  } finally {
+    lock?.release();
+    s.busy = null;
+    $('stop').hidden = true;
+    ready();
+  }
+}
+
 async function run() {
   const stop = (s.busy = new AbortController());
   let lock = null, now = '';
@@ -214,15 +337,8 @@ async function run() {
   $('bar').removeAttribute('value');
   try {
     lock = await navigator.wakeLock?.request('screen').catch(() => null);
-    state('goState', '', 'image');
-    let img;
-    try { img = await image(); } catch (e) { return state('goState', 'bad', 'imageErr', e.message); }
-    if (img.sha !== cfg.image_sha256) return state('goState', 'bad', 'imageBad');
-    let port;
-    try { port = await download(s.nro, img.image); } catch (e) { return state('goState', 'bad', 'getErr', e.message || e.name); }
-    const jobs = [...port, ['boot-linked.bin', new Blob([img.image]), true], ...extras()];
-    for (const [p, h] of s.files) jobs.push(['game/' + p, await h.getFile(), false]);
-    for (const f of s.lsfg || []) jobs.push(['/config/lsfg/Cache/Deko3D/' + f.path.slice('lsfg/Cache/'.length), new Blob([f.data]), true]);
+    const jobs = await makeJobs();
+    if (!jobs) return;
     const total = jobs.reduce((n, j) => n + j[1].size, 0), t0 = performance.now();
     let done = 0, copied = 0, last = 0;
     const show = (n) => {
@@ -272,6 +388,7 @@ $('lsfg-remove').onclick = () => { if (s.busy) return; s.lsfg = null; $('lsfg-re
 $('game').onclick = pickGame;
 $('sd').onclick = () => pick('sd', 'readwrite', async (dir) => { s.sd = dir; state('sdState', 'ok', 'sdOk', dir.name); });
 $('go').onclick = run;
+$('zip').onclick = runZip;
 $('upd-go').onclick = updateOnly;
 $('stop').onclick = () => s.busy?.abort();
 addEventListener('beforeunload', (e) => { if (s.busy) e.preventDefault(); });

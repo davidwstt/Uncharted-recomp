@@ -5,46 +5,62 @@
    "path": "uncharted.nro",
    "size": 52712431,
    "sha256": "7b682dc17b230a568ec6a475270b058a09697c291a1ba6d435dd61decfae2e40",
-   "iv": "905709998e6617651a0bfaf7",
+   "iv": "5b726061a1cb2fc3b444cfc8",
    "parts": [
     "f0.0.bin",
     "f0.1.bin"
+   ],
+   "parts_sha256": [
+    "c9d74251bbd8e5cf771062b1098acd2f7a36cb3e05c24a16ee20e61a7e1d78c0",
+    "2dfa6cfe58e78d5f21253721e070068c62fb9f2f39cd862397a46c1cf780389b"
    ]
   },
   {
    "path": "dksh_pack.bin",
    "size": 2327040,
    "sha256": "93c668835ebe71d0b24697c4aeb8c488969b29e7ffc8ce148daf8b76b08d8737",
-   "iv": "8dae5ce891d08d44ced3982f",
+   "iv": "762dc2766f88379527705b2a",
    "parts": [
     "f1.0.bin"
+   ],
+   "parts_sha256": [
+    "858cb8e9976d42121ea887588839ef3449aae13548dd209493640cdfeb3ebede"
    ]
   },
   {
    "path": "dksh_pack.idx",
    "size": 11688,
    "sha256": "b34207ae9e458dbb09ea75f92d76111cf3c5b87c6c26d45049a5af9dd41e8f71",
-   "iv": "5e351702c449d43ae91b616f",
+   "iv": "244d51329674e604c9cb2ef4",
    "parts": [
     "f2.0.bin"
+   ],
+   "parts_sha256": [
+    "186acfae8cd36c504ee01c3115b1a5f2ce47b41c57fda235a4e39ad03a11f5e3"
    ]
   },
   {
    "path": "tcache_r2.bin",
    "size": 13252408,
    "sha256": "ba13a4a8a98c63c4acc624ae0367d19c344fcebe6d13753ff01144ec93500de5",
-   "iv": "406ef0b020b61df9f9f4d70f",
+   "iv": "60f7690627e3ab319de208b7",
    "parts": [
     "f3.0.bin"
+   ],
+   "parts_sha256": [
+    "f0da99c561be51b1afeee78be8c047f56b479b47478465fd0709aea23307e167"
    ]
   },
   {
    "path": "receitas_proprias.tsv",
    "size": 341615,
    "sha256": "1bce58e52fe4486d7a1b10fdc2f0b1a0ec69f83f35e5fcc11fc3a0739de2652f",
-   "iv": "3474005844054a3ca58a1ad2",
+   "iv": "26f363695ae971ebfa6c8e55",
    "parts": [
     "f4.0.bin"
+   ],
+   "parts_sha256": [
+    "55cedaf7a9012f0406768581cb6d3e12f698220170e09df08518fb0ca19c4848"
    ]
   }
  ]

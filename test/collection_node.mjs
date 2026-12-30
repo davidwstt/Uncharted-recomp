@@ -84,7 +84,7 @@ await assert.rejects(openPkg(new Blob([enc.encode('x'.repeat(0x3000))])), /notpk
 await assert.rejects(openPkg(made.blob.slice(0, made.blob.size - B)), /short/);
 
 // settings and texts agree with the program
-assert.match(INI, /^light_mode=0$/m); assert.match(INI, /^frame_gen=0$/m);
+assert.match(INI, /^light_mode=1$/m); assert.match(INI, /^frame_gen=0$/m);
 for (const l of Object.keys(T)) {
   assert.ok(T[l].s4_ol.includes(cfg.sd_folder + '/' + cfg.nro), l);
   assert.doesNotMatch(JSON.stringify(T[l]), /tlou|last of us|CUSA00557|1\.09/i, l);

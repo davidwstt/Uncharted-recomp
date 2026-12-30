@@ -1,0 +1,4 @@
+# tools/release.mjs: texts the personal-data filter may let through, one per line, after someone looked at each one
+# (a third-party library's own text, never a path or address of this computer)
+# 29/12/2026: in uncharted.nro, the build path of devkitPro's newlib (devkitA64), compiled by devkitPro's maintainer: not this computer's
+/home/davem

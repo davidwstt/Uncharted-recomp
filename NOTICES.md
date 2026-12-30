@@ -11,4 +11,8 @@
   [SpartanPort](https://github.com/FelipePrado0/SpartanPort), [deko3d](https://github.com/devkitPro/deko3d) (zlib) and other free projects.
   The full list comes with the program.
 
+- `lib/zip.js` and `sw.js` come from the installer of [mgsv-recomp](https://github.com/davidwstt/mgsv-recomp) (GPL-3.0), which took them from
+  renut_nx_ultimate_installer and nfsmw-nx-installer (StevensND, GPL-3.0). Their headers are kept.
+- `lib/encolhe.js` follows encolher.py from EngineTool-PS3 (Davidwstt).
+
 This page as a whole: GPL-3.0 ([LICENSE](LICENSE)).
